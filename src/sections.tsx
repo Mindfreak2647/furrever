@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { addDoc, collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { petsPath, usePets, type Pet } from './pets'
 
@@ -150,15 +150,21 @@ export function HealthPassport() {
   const pets = usePets()
   const [petId, setPetId] = useState('')
   const records = useRecords(petId)
-  const empty = { type: TYPES[0], title: '', date: '', due: '', notes: '' }
+  const empty = { type: TYPES[0], title: '', date: '', due: '', notes: '', status: 'Completed', clinic: '', diagnosis: '', medicine: '' }
+  const [editing, setEditing] = useState('')
   const [form, setForm] = useState(empty)
   const set = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }))
 
   async function save(e: FormEvent) {
     e.preventDefault()
     try {
-      await addDoc(collection(db, `${petsPath()}/${petId}/records`), form)
+      const visit = form.type === 'Vet visit'
+      const data = { ...form, due: visit && form.status === 'Scheduled' ? form.date : form.due }
+      const path = `${petsPath()}/${petId}/records`
+      if (editing) await updateDoc(doc(db, path, editing), data)
+      else await addDoc(collection(db, path), data)
       setForm(empty)
+      setEditing('')
     } catch {
       alert('Could not save the record.')
     }
@@ -169,7 +175,7 @@ export function HealthPassport() {
       <style>{STYLES}</style>
       <h2>Health Passport</h2>
       <p>Keep each pet's medical history in one place.</p>
-      <select value={petId} onChange={(e) => setPetId(e.target.value)}>
+      <select value={petId} onChange={(e) => { setPetId(e.target.value); setForm(empty); setEditing('') }}>
         <option value="">Choose a pet</option>
         {pets.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.species})</option>)}
       </select>
@@ -180,18 +186,34 @@ export function HealthPassport() {
               {TYPES.map((t) => <option key={t}>{t}</option>)}
             </select>
           </label>
+          {form.type === 'Vet visit' && <>
+            <label>Status
+              <select value={form.status} onChange={(e) => set('status', e.target.value)}>
+                {['Scheduled', 'Completed', 'Cancelled'].map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label>Clinic and vet<input value={form.clinic} onChange={(e) => set('clinic', e.target.value)} /></label>
+            {form.status === 'Completed' && <>
+              <label>Diagnosis, as told by the vet<input value={form.diagnosis} onChange={(e) => set('diagnosis', e.target.value)} /></label>
+              <label>Prescribed medicine and instructions<input value={form.medicine} onChange={(e) => set('medicine', e.target.value)} /></label>
+            </>}
+          </>}
           <label>Title<input required value={form.title} placeholder="e.g. Rabies vaccine" onChange={(e) => set('title', e.target.value)} /></label>
           <label>Date<input required type="date" value={form.date} onChange={(e) => set('date', e.target.value)} /></label>
-          <label>Next due (optional)<input type="date" value={form.due} onChange={(e) => set('due', e.target.value)} /></label>
+          <label>Next due or follow-up (optional)<input type="date" value={form.due} onChange={(e) => set('due', e.target.value)} /></label>
           <label>Dose, treatment, vet or notes<input value={form.notes} onChange={(e) => set('notes', e.target.value)} /></label>
-          <button>Add record</button>
+          <button>{editing ? 'Save changes' : 'Add record'}</button>
         </form>
       )}
       {petId && !records.length && <p>No records yet.</p>}
       {records.map((r) => (
         <div className="card" key={r.id}>
           <b>{r.title}</b> · {r.type}<br />
-          {r.date}{r.due && ` · next due ${r.due}`}<br />{r.notes}{' '}
+          {r.date}{r.status === 'Scheduled' ? ' · Scheduled' : r.due && ` · next due ${r.due}`}<br />
+          {[r.clinic, r.diagnosis && `Diagnosis: ${r.diagnosis}`, r.medicine && `Medicine: ${r.medicine}`, r.notes].filter(Boolean).join(' · ')}{' '}
+          <button onClick={() => { setForm({ ...empty, ...r, due: r.status === 'Scheduled' ? '' : r.due || '', status: r.status === 'Scheduled' ? 'Completed' : r.status || 'Completed' }); setEditing(r.id) }}>
+            {r.status === 'Scheduled' ? 'Complete visit' : 'Edit'}
+          </button>{' '}
           <button className="ghost" onClick={() => confirm('Delete this record?') && deleteDoc(doc(db, `${petsPath()}/${petId}/records`, r.id))}>Delete</button>
         </div>
       ))}

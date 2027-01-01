@@ -2,9 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { ART } from './petArt'
+import { downloadReport } from './report'
 
 // Page styles live here so this is the only file to copy
 const STYLES = `
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pets .picks button { background: var(--ivory); color: var(--plum); border: 1.5px solid var(--violet); border-radius: 999px; padding: 6px 14px; }
+.pets .picks button[aria-pressed='true'] { background: var(--royal); color: var(--ivory); }
+.weight { display: flex; gap: 8px; }
+.weight select { width: 90px; }
+textarea { font: inherit; padding: 12px; border: 1.5px solid var(--violet); border-radius: 14px; }
 .page.pets { max-width: 860px; }
 .pets h2, .pets h3 { font-family: Lora, Georgia, serif; margin: 0; }
 .pets p { margin: 0; }
@@ -84,7 +91,7 @@ type Pet = { id: string } & Record<string, string>
 
 const SPECIES: [string, string][] = [
   ['Dog', '🐶'], ['Cat', '🐱'], ['Bird', '🦜'], ['Rabbit', '🐰'],
-  ['Fish', '🐠'], ['Reptile', '🦎'], ['Small mammal', '🐹'], ['Other', '🐾'],
+  ['Fish', '🐠'], ['Reptile', '🦎'], ['Hamster', '🐹'], ['Guinea Pig', '🐹'], ['Other', '🐾'],
 ]
 
 const BREEDS: Record<string, string[]> = {
@@ -94,18 +101,83 @@ const BREEDS: Record<string, string[]> = {
   Rabbit: ['Holland Lop', 'Netherland Dwarf rabbit', 'Lionhead rabbit', 'Flemish Giant rabbit', 'Angora rabbit'],
   Fish: ['Goldfish', 'Siamese fighting fish', 'Guppy', 'Angelfish', 'Koi'],
   Reptile: ['Red-eared slider', 'Indian star tortoise', 'Leopard gecko', 'Bearded dragon'],
-  'Small mammal': ['Golden hamster', 'Roborovski hamster', 'Guinea pig', 'Gerbil', 'Fancy mouse'],
+  Hamster: ['Golden hamster', 'Roborovski hamster', 'Winter white dwarf hamster'],
+  'Guinea Pig': ['Abyssinian guinea pig', 'Peruvian guinea pig', 'American guinea pig'],
 }
 
 // Optional details, filled in later
 const DETAILS: [string, [string, string][]][] = [
-  ['The basics', [['age', 'Age'], ['birthday', 'Birthday'], ['sex', 'Sex'], ['weight', 'Weight']]],
+  ['The basics', [['birthday', 'Date of birth (if known)'], ['age', 'Approximate age (estimate)'], ['sex', 'Sex'], ['weight', 'Weight'], ['neutered', 'Spayed or neutered']]],
   ['Personality and behaviour', [['nature', 'Personality'], ['activity', 'Activity level'], ['likes', 'Favourite things']]],
-  ['Health profile', [['vaccinated', 'Vaccination status'], ['health', 'Allergies or conditions']]],
-  ['Food and nutrition', [['food', 'Usual food'], ['meals', 'Meals per day']]],
-  ['Daily lifestyle', [['routine', 'Daily routine'], ['bath', 'Last bath or grooming']]],
-  ['Adoption and background', [['adopted', 'Adoption date'], ['story', 'Their story']]],
+  ['Health profile', [['conditions', 'Existing medical conditions'], ['health', 'Condition details'], ['allergies', 'Allergies or adverse reactions'], ['allergyInfo', 'Allergy or reaction details'], ['medication', 'Current medication'], ['medicationInfo', 'Medication details'], ['vaccinated', 'Vaccination records'], ['surgery', 'Previous surgery'], ['surgeryInfo', 'Surgery details']]],
+  ['Food and nutrition', [['food', 'Usual food'], ['meals', 'Meals per day'], ['diet', 'Brand, treats or restrictions']]],
+  ['Daily lifestyle', [['routine', 'Daily routine'], ['grooming', 'Recent grooming'], ['bath', 'Grooming date'], ['living', 'Living environment']]],
+  ['Adoption and background', [['adopted', 'Date they joined you'], ['origin', 'Where they came from'], ['story', 'Their story']]],
 ]
+
+const UNSURE = ['Yes', 'No', 'Not sure', 'Skip for now']
+const SELECT: Record<string, string[]> = {
+  sex: ['Male', 'Female', 'Unknown'], neutered: ['Yes', 'No', 'Not sure', 'Not applicable'],
+  activity: ['Very Low', 'Low', 'Moderate', 'High', 'Very High', 'Varies'],
+  conditions: ['Yes', 'No known conditions', 'Not sure', 'Skip for now'],
+  allergies: ['Yes', 'No known allergies', 'Not sure', 'Skip for now'],
+  medication: UNSURE, surgery: UNSURE,
+  vaccinated: ['Yes, records available', 'Some records available', 'No records available', 'Not sure', 'Skip for now'],
+  meals: ['1', '2', '3', '4', '5+', 'Free Feeding', 'Varies', 'Not Sure'],
+  living: ['Indoor', 'Outdoor', 'Both', 'Enclosure, cage or aquarium', 'Varies'],
+  origin: ['Shelter', 'Rescue Organisation', 'Street Rescue', 'Breeder', 'Pet Shop', 'Friend or Family', 'Born at Home', 'Foster Care', 'Other', 'Not Sure'],
+}
+const CHIPS: Record<string, string[]> = {
+  nature: ['Playful', 'Friendly', 'Affectionate', 'Calm', 'Curious', 'Independent', 'Shy', 'Social', 'Protective', 'Gentle', 'Adventurous', 'Stubborn', 'Vocal', 'Anxious'],
+  likes: ['Toys', 'Walks', 'Cuddles', 'Exploring', 'Playing', 'Sleeping', 'Training', 'Swimming', 'Climbing'],
+  food: ['Dry Food', 'Wet Food', 'Raw Food', 'Home-cooked', 'Fresh Food', 'Freeze-dried', 'Dehydrated', 'Veterinary Diet'],
+  routine: ['Walk', 'Play', 'Training', 'Feeding', 'Rest', 'Enrichment', 'Habitat cleaning'],
+  grooming: ['Bath', 'Haircut', 'Brushing', 'Nail Trimming', 'Ear Cleaning', 'Dental Cleaning', 'Professional Grooming'],
+}
+const DETAIL_OF: Record<string, string> = { health: 'conditions', allergyInfo: 'allergies', medicationInfo: 'medication', surgeryInfo: 'surgery' }
+const today = () => new Date().toLocaleDateString('en-CA')
+
+function Field({ k, label, form, change }: { k: string; label: string; form: Record<string, string>; change: (key: string, value: string) => void }) {
+  const value = form[k] || ''
+  if (k === 'age' && form.birthday) return null
+  if (DETAIL_OF[k] && form[DETAIL_OF[k]] !== 'Yes' && !value) return null
+  if (CHIPS[k]) {
+    const picked = value.split(', ').filter(Boolean)
+    return (
+      <div><b>{label}</b>
+        <div className="picks">
+          {[...new Set([...CHIPS[k], ...picked])].map((o) => (
+            <button type="button" key={o} aria-pressed={picked.includes(o)}
+              onClick={() => change(k, (picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o]).join(', '))}>{o}</button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  const [amount, unit = 'kg'] = value.split(' ')
+  return (
+    <label><b>{label}</b>
+      {SELECT[k] ? (
+        <select value={value} onChange={(e) => change(k, e.target.value)}>
+          <option value="">Choose…</option>
+          {[...new Set([...SELECT[k], ...(value ? [value] : [])])].map((o) => <option key={o}>{o}</option>)}
+        </select>
+      ) : k === 'weight' ? (
+        <span className="weight">
+          <input type="number" min="0" step="any" value={amount} onChange={(e) => change(k, e.target.value && `${e.target.value} ${unit}`)} />
+          <select value={unit} onChange={(e) => change(k, amount && `${amount} ${e.target.value}`)}>
+            {['kg', 'g', 'lb', 'oz'].map((u) => <option key={u}>{u}</option>)}
+          </select>
+        </span>
+      ) : k === 'story' ? (
+        <textarea rows={4} value={value} onChange={(e) => change(k, e.target.value)} />
+      ) : (
+        <input type={['birthday', 'adopted', 'bath'].includes(k) ? 'date' : 'text'} max={today()} value={value} onChange={(e) => change(k, e.target.value)} />
+      )}
+    </label>
+  )
+}
+
 const KEYS = ['breed', 'photo', ...DETAILS.flatMap(([, f]) => f.map(([k]) => k))]
 const completion = (p: Pet) =>
   Math.round((100 * (2 + KEYS.filter((k) => p[k] && !(k === 'photo' && p.sample)).length)) / (2 + KEYS.length))
@@ -117,7 +189,7 @@ const getJson = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)
 
 // A sample picture of the same kind of pet, used when no photo is uploaded
 async function samplePhoto(species: string, breed: string) {
-  const known = breed && breed !== 'Mixed breed' && breed !== 'Not sure'
+  const known = breed && breed !== 'Mixed breed' && breed !== 'Unknown'
   if (species === 'Dog' && known) {
     const list: Record<string, string[]> = (await getJson('https://dog.ceo/api/breeds/list/all'))?.message || {}
     const squash = (t: string) => t.toLowerCase().replace(/ /g, '')
@@ -176,8 +248,8 @@ export default function MyPets({ startAdd, onAsk, onExplore }: Props) {
 
   async function pickPhoto(file?: File) {
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)
-      return setError('Please choose a JPG or PNG up to 5 MB.')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)
+      return setError('Please choose a JPG, PNG or WebP up to 5 MB.')
     try {
       set('photo', await shrink(file))
       setError('')
@@ -307,16 +379,9 @@ export default function MyPets({ startAdd, onAsk, onExplore }: Props) {
               <label><b>Breed</b>
                 <input list="breeds" value={form.breed || ''} placeholder="🔍  Search breed..." onChange={(e) => set('breed', e.target.value)} />
                 <datalist id="breeds">
-                  {[...(BREEDS[form.species] || []), 'Mixed breed', 'Not sure'].map((x) => <option key={x} value={x} />)}
+                  {[...(BREEDS[form.species] || []), 'Mixed breed', 'Unknown'].map((x) => <option key={x} value={x} />)}
                 </datalist>
               </label>
-              <div>
-                <b>Not sure?</b>
-                <label className="check">
-                  <input type="checkbox" checked={form.breed === 'Not sure'} onChange={(e) => set('breed', e.target.checked ? 'Not sure' : '')} />
-                  I'm not sure
-                </label>
-              </div>
             </div>
 
             <b>Add a Photo <small>(Optional)</small></b>
@@ -325,18 +390,17 @@ export default function MyPets({ startAdd, onAsk, onExplore }: Props) {
                 {form.photo ? <img className="pet-photo" src={form.photo} alt="Preview" /> : <span>📷</span>}
                 <div>
                   <b>{form.photo ? 'Change photo' : 'Upload a photo or take a picture'}</b>
-                  <small>JPG, PNG (Max 5MB)</small>
+                  <small>JPG, PNG, WebP (Max 5MB)</small>
                 </div>
-                <input type="file" accept="image/png,image/jpeg" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => pickPhoto(e.target.files?.[0])} />
               </label>
+              {form.photo && <button type="button" className="ghost" onClick={() => set('photo', '')}>Remove photo</button>}
               <p className="note">♡ A photo helps us create a more personalised profile!</p>
             </div>
           </>}
 
           {step > 0 && step < 7 && DETAILS[step - 1][1].map(([key, label]) => (
-            <label key={key}><b>{label}</b>
-              <input type={DATES.includes(key) ? 'date' : 'text'} value={form[key] || ''} onChange={(e) => set(key, e.target.value)} />
-            </label>
+            <Field key={key} k={key} label={label} form={form} change={set} />
           ))}
 
           {step === 7 && (
@@ -380,17 +444,17 @@ export default function MyPets({ startAdd, onAsk, onExplore }: Props) {
   if (editing) return (
     <section className="page pets">
       <style>{STYLES}</style>
-      <h2>{editing.name}'s profile</h2>
+      <div className="actions">
+        <h2>{editing.name}'s profile</h2>
+        <button onClick={() => downloadReport(editing)}>⬇ Medical PDF</button>
+      </div>
       <p>Everything here is optional and saves automatically. {saved}</p>
       <form className="register" onSubmit={(e) => e.preventDefault()}>
         {DETAILS.map(([title, fields]) => (
           <fieldset className="card" key={title}>
             <legend>{title}</legend>
             {fields.map(([key, label]) => (
-              <label key={key}>{label}
-                <input type={key === 'birthday' || key === 'adopted' ? 'date' : 'text'} value={form[key] || ''}
-                  onChange={(e) => set(key, e.target.value)} onBlur={(e) => autoSave(key, e.target.value.trim())} />
-              </label>
+              <Field key={key} k={key} label={label} form={form} change={(k, v) => { set(k, v); autoSave(k, v) }} />
             ))}
           </fieldset>
         ))}
@@ -421,6 +485,7 @@ export default function MyPets({ startAdd, onAsk, onExplore }: Props) {
             <progress max={100} value={completion(p)} /> <small>Profile {completion(p)}% complete</small>
             <div className="row-buttons">
               <button onClick={() => open(p.id, p)}>Complete profile</button>
+              <button onClick={() => downloadReport(p)}>⬇ Medical PDF</button>
               <button className="ghost" onClick={() => onAsk(`Give me a simple daily care plan for my ${p.breed || ''} ${p.species} named ${p.name}${p.age ? `, aged ${p.age}` : ''}${p.health ? `. Health notes: ${p.health}` : ''}.`)}>Care plan</button>
               <button className="ghost" onClick={() => confirm(`Remove ${p.name}?`) && deleteDoc(doc(db, path, p.id))}>Remove</button>
             </div>
