@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 type Message = { role: 'user' | 'model'; text: string }
 
+const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+
 // "instructions" are sent to the AI but not shown on screen
 export function useChat(instructions: string) {
   const [messages, setMessages] = useState<Message[]>([])
@@ -16,7 +18,7 @@ export function useChat(instructions: string) {
     const answer = (reply: string) => setMessages([...history, { role: 'model', text: reply }])
     const recent = history.slice(-11)
     try {
-      const res = await fetch('http://127.0.0.1:8000/chat', {
+      const res = await fetch(`${API_URL}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
