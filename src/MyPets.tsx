@@ -183,7 +183,6 @@ const completion = (p: Pet) =>
   Math.round((100 * (2 + KEYS.filter((k) => p[k] && !(k === 'photo' && p.sample)).length)) / (2 + KEYS.length))
 
 const STEPS = ['Meet Your Companion', 'The Basics', 'Personality & Behaviour', 'Health Profile', 'Food & Nutrition', 'Daily Lifestyle', 'Adoption & Background', 'Review & Create']
-const DATES = ['birthday', 'adopted']
 
 const getJson = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null)
 
