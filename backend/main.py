@@ -11,7 +11,7 @@ client = genai.Client()  # reads GEMINI_API_KEY
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173","https://furrever-amber.vercel.app"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
