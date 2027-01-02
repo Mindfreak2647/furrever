@@ -1,0 +1,42 @@
+.page.about { max-width: 1100px; gap: 16px; }
+.about p, .about h1, .about h2, .about h3 { margin: 0; }
+.crumbs { display: flex; align-items: center; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--pale); padding-bottom: 10px; }
+.crumbs button { background: none; color: var(--plum); padding: 0; font-weight: 600; }
+
+.about-title { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+.about-title h1 { font-size: clamp(28px, 4vw, 48px); line-height: 1.1; }
+.about-title p { font: 700 clamp(20px, 2.4vw, 28px) 'Dancing Script', cursive; color: var(--royal); }
+.about-logo { position: relative; width: 68px; flex-shrink: 0; color: var(--royal); }
+.about-logo svg { display: block; width: 100%; }
+.about-logo i { position: absolute; right: -8px; bottom: -8px; font-size: 36px; font-style: normal; color: var(--blush); }
+
+.about-banner { position: relative; display: flex; align-items: center; min-height: 264px; border-radius: 22px; background: linear-gradient(90deg, #22160f, #4a3322); }
+.about-banner img { position: absolute; right: 0; bottom: 0; height: 129%; max-width: 70%; object-fit: cover; object-position: 60% bottom; border-radius: 0 0 22px 0; }
+.about-quote { position: relative; z-index: 1; max-width: 54%; margin: 24px 0 24px 30px; padding-left: 22px; border-left: 6px solid var(--gold); color: var(--ivory); text-shadow: 0 1px 8px #000; }
+.about-quote h2 { color: var(--ivory); font-size: clamp(20px, 2vw, 28px); line-height: 1.35; margin-bottom: 14px; }
+
+.about-heading { display: flex; align-items: center; gap: 10px; margin-top: 6px !important; }
+.about-heading svg { width: 32px; color: var(--royal); }
+.about-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.about-card { --tone: var(--pale); display: flex; align-items: center; gap: 16px; padding: 22px 18px; border: 1px solid var(--pale); border-radius: 18px; background: radial-gradient(120% 60% at 100% 115%, var(--tone) 50%, transparent 51%) #fbf7fd; }
+.about-card.gold { --tone: #fbe3bd; }
+.about-card.blush { --tone: #f8ccd4; }
+.about-card > span { display: grid; place-items: center; width: 76px; height: 76px; flex-shrink: 0; border-radius: 50%; background: var(--pale); color: var(--royal); }
+.about-card svg { width: 44px; }
+.about-card h3 { font-size: 17px; color: var(--plum); }
+.about-card p { font-size: 14px; }
+
+.about-mission { display: flex; align-items: center; gap: 20px; padding: 20px 24px; border-radius: 18px; background: var(--pale); }
+.about-mission > svg { width: 64px; flex-shrink: 0; color: var(--royal); }
+.about-sign { display: flex; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 24px 'Dancing Script', cursive; color: var(--royal); }
+.about-sign::before, .about-sign::after { content: ''; flex: 1; border-top: 1px solid var(--violet); }
+.about-sign svg { width: 28px; flex-shrink: 0; }
+.about > small { text-align: center; }
+
+@media (max-width: 800px) {
+  .page.about { padding: 16px; }
+  .about-banner { flex-direction: column; min-height: 0; overflow: hidden; }
+  .about-quote { max-width: none; margin: 20px 20px 0 16px; padding-left: 16px; }
+  .about-banner img { position: static; width: 100%; max-width: 100%; height: auto; border-radius: 0; }
+  .about-mission { flex-direction: column; text-align: center; }
+}
