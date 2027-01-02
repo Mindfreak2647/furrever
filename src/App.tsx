@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { auth } from './firebase'
-import { Tricks, Store, About } from './pages'
+import { Tricks, Store } from './pages'
+import About from './About'
 import MyPets from './MyPets'
 import { Chat, useChat } from './chat'
 import { HealthPassport, AdoptionHub } from './sections'
@@ -64,6 +65,7 @@ export default function App() {
           <small>{auth.currentUser?.email}</small>
           <button onClick={() => signOut(auth)}>Sign out</button>
         </details>
+        <img className="side-art" src="/images/side-pets.png" alt="Because love lasts forever" />
         </div>
       </aside>
 
@@ -81,7 +83,7 @@ export default function App() {
       {view === 'Health Passport' && <HealthPassport />}
       {view === 'Trick & Train' && <Tricks onAsk={ask} />}
       {view === 'Pet Store' && <Store />}
-      {view === 'About Us' && <About />}
+      {view === 'About Us' && <About onHome={() => go('Home')} />}
 
       <Chat chat={match} hidden={view !== 'Pawfect Match'}
         greeting="Hi! Let's find the pet that suits your life. Tell me a little about your home and who lives there." />
