@@ -249,13 +249,3 @@ export function Store() {
     </section>
   )
 }
-
-export function About() {
-  return (
-    <section className="page">
-      <h2>About us</h2>
-      <p>Furrever helps pet parents look after their pets: saved profiles, trick training and an AI chat.</p>
-      <p>It gives general guidance and is not a replacement for a vet.</p>
-    </section>
-  )
-}
