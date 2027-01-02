@@ -21,6 +21,7 @@ const MATCH = `You are Pawfect Match, helping someone decide what kind of pet su
 export default function App() {
   const [view, setView] = useState('Home')
   const [adding, setAdding] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const pets = usePets()
   const care = useChat(`You are Care Companion, an everyday pet-care assistant. Personalise answers using these registered pets: ${pets.map(describe).join(' | ') || 'none yet'}. Never diagnose or give medicine doses. If it may be an emergency, start with 🔴 and say to see a vet now. Plain text, no Markdown.`)
   const match = useChat(MATCH)
@@ -28,6 +29,7 @@ export default function App() {
   function go(next: string, add = false) {
     setAdding(add)
     setView(next)
+    setMenuOpen(false)
   }
 
   function ask(text: string) {
@@ -38,7 +40,14 @@ export default function App() {
   return (
     <div className="layout">
       <aside>
-        <header><img src="/images/logo.png" alt="Furrever" /></header>
+        <header>
+          <img src="/images/logo.png" alt="Furrever" />
+          <button className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? '✕' : '☰'}
+          </button>
+        </header>
+        <div id="menu" className={menuOpen ? 'menu open' : 'menu'}>
         <nav>
           {MENU.map(([item, icon]) => (
             <button key={item} className={item === view ? 'on' : ''} onClick={() => go(item)}>
@@ -55,6 +64,7 @@ export default function App() {
           <small>{auth.currentUser?.email}</small>
           <button onClick={() => signOut(auth)}>Sign out</button>
         </details>
+        </div>
       </aside>
 
       {view === 'Home' && <Dashboard go={go} ask={ask} />}
