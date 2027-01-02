@@ -48,6 +48,8 @@ nav button.on { background: var(--royal); }
 .menu { display: contents; }
 .menu-toggle { display: none; }
 
+.side-art { display: block; width: 170px; max-width: 80%; flex-shrink: 0; margin: 8px auto 16px; }
+
 /* Chat */
 .chat { display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 860px; margin: auto; height: 100%; }
 .messages { flex: 1; overflow-y: auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 12px; }
